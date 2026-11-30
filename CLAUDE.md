@@ -34,7 +34,7 @@ scouting-platform/
 └── compose.yaml     # servicios locales (PostgreSQL + pgvector)
 ```
 
-Flujo de datos: fuentes (Understat, Transfermarkt, StatsBomb Open Data) → ingesta con adaptadores → raw en Parquet (inmutable) → limpieza + resolución de entidades → PostgreSQL (+ pgvector) → buscador y simulador → API → web.
+Flujo de datos: fuentes (football-data.co.uk, actas de la RFEF; StatsBomb Open Data para experimentos; ver `docs/sources_audit.md`) → ingesta con adaptadores → raw en Parquet (inmutable) → limpieza + resolución de entidades → PostgreSQL (+ pgvector) → buscador y simulador → API → web.
 
 ### Principios
 - **Patrón adaptador para fuentes:** cada fuente implementa la interfaz `Source`. Cambiar o añadir una fuente no toca el resto del sistema.
@@ -77,8 +77,8 @@ uv run ruff check . && uv run mypy .
 El plan detallado (pasos, conceptos, criterios de terminado) está en `docs/PLAN.md`. Resumen:
 
 0. **Entorno:** monorepo, herramientas, Docker, CI.
-1. **Plataforma de datos mínima:** 1a) LaLiga completa de principio a fin, 2-3 temporadas, resolución de entidades; 1b) añadir Segunda (prueba del patrón adaptador y de los niveles de datos). Después, 1ª/2ª/3ª RFEF (empezando por Aragón) y ligas extranjeras.
-2. **Simulador v1:** Poisson + Dixon-Coles con xG, decaimiento temporal, backtesting walk-forward, Monte Carlo con incertidumbre de parámetros.
+1. **Plataforma de datos mínima** (LaLiga y Segunda): 1a) partidos, resultados y cuotas (football-data.co.uk) y resolución de equipos; 1b) jugadores y minutos (actas de la RFEF) y resolución de jugadores; 1c) valores, contratos, lesiones y xG, bloqueado hasta tener una fuente con permiso. Orden: 1a → Fase 2 → 1b → Fase 3. Después, 1ª/2ª/3ª RFEF (empezando por Aragón) y ligas extranjeras.
+2. **Simulador v1:** Poisson + Dixon-Coles con goles (tiros y xG solo si mejoran el backtest y hay fuente), decaimiento temporal, backtesting walk-forward, Monte Carlo con incertidumbre de parámetros, promoción de ascenso en Segunda.
 3. **Buscador MVP:** features, pgvector, perfiles de rol, API, web, UMAP precalculado.
 4. **Capa LLM:** lenguaje natural → consulta estructurada + explicaciones.
 5. **Simulador v2:** RAPM con prior, profundidad de plantilla, escenarios de lesión con números aleatorios comunes.
@@ -90,12 +90,17 @@ No se pasa de fase hasta cumplir su criterio de terminado y que yo pueda explica
 
 ## Decisiones tomadas
 
-- **Niveles de datos por competición** (completo / intermedio / básico), guardados en el modelo de datos desde el principio. En 2ª y 3ª RFEF solo hay datos de actas.
+- **Niveles de datos por competición** (completo / intermedio / básico), guardados en el modelo de datos desde el principio. Hoy LaLiga y Segunda son "intermedio" (resultados, estadísticas de equipo, cuotas, alineaciones y minutos) y las RFEF "básico" (actas). Ninguna llega a "completo" hasta que haya xG o eventos con permiso.
+- **Fuentes:** solo fuentes cuyas condiciones permitan nuestro uso. Nada de scraping de Transfermarkt, FotMob, Sofascore ni plataformas que lo prohíban. Pagar una API no da derecho a guardar ni publicar sus datos: hace falta que su licencia lo permita o un consentimiento escrito.
+- **Sin valor de mercado en el MVP** mientras no haya fuente con permiso: los filtros usan edad, minutos y categoría.
 - **Búsqueda entre categorías:** por defecto, datos crudos + contexto del equipo (puesto, % de goles del equipo, penaltis); la categoría es un filtro explícito; la similitud solo usa métricas compartidas y muestra un nivel de confianza. Nada de coeficientes fijos entre categorías en el MVP; un ajuste opcional (con rangos) puede llegar más tarde.
 - **Sin valor de mercado en categorías bajas:** filtrar por edad, fin de contrato, si está libre y categoría. *Pendiente de verificar la fuente* de fin de contrato y situación de libre por debajo de 1ª RFEF.
 
 ## Estado actual
 
-- Fase actual: **0**. Pasos 0.1–0.5 hechos (esqueleto, pre-commit, Docker + settings, CI, README). Falta que el usuario dé la fase por cerrada.
-- Siguiente paso: Fase 1, paso 1: auditar las fuentes (qué da cada una y sus condiciones de uso) antes de programar.
-- Pendiente de verificar en la auditoría: si Understat (u otra fuente gratuita y con condiciones de uso compatibles) da xG de Segunda, y de dónde salen las actas de RFEF.
+- Fase 0: **cerrada**.
+- Fase actual: **1**. Paso 1 (auditoría de fuentes) en `docs/sources_audit.md`.
+- Hallazgos clave: Understat caído desde ~2026-11-03; no hay xG gratuito y utilizable; Transfermarkt no es automatizable (licencia RSL `ai-all`, términos); football-data.co.uk cubre resultados y cuotas de LaLiga y Segunda; las actas de la RFEF son la candidata para alineaciones y minutos.
+- Plan reordenado (1a → Fase 2 → 1b → Fase 3; simulador v1 con goles).
+- Siguiente paso: 1a, empezando por verificar las condiciones de uso de football-data.co.uk y proponer el diseño de las tablas de 1a.
+- En paralelo (lo hace el usuario): pedir por correo consentimiento a Sportmonks y Transfermarkt; verificar en el navegador un acta real de la RFEF.

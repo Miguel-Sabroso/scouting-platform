@@ -43,40 +43,43 @@ Vamos a construir una sola plataforma de datos de fútbol con dos productos enci
 
 ## Fase 1 · Plataforma de datos mínima
 
-**Objetivo:** LaLiga y Segunda, dos o tres temporadas en PostgreSQL, con cada jugador identificado de forma única entre fuentes.
+**Objetivo:** LaLiga y Segunda, varias temporadas en PostgreSQL, con cada equipo y jugador identificado de forma única entre fuentes.
 
-**Alcance por etapas:** primero LaLiga y Segunda, con datos completos y jugadores conocidos para validar que los métodos tienen sentido, en dos incrementos:
-- **1a · LaLiga** completa de principio a fin (todas las capas, todas las fuentes).
-- **1b · Segunda.** Es la prueba del patrón adaptador y de los niveles de datos: si añadirla obliga a tocar medio sistema, el diseño ha fallado.
+**Alcance por incrementos.** La auditoría de fuentes ([`docs/sources_audit.md`](sources_audit.md)) cambió el plan: Understat está caído, no hay xG gratuito y utilizable, y Transfermarkt no se puede automatizar. La Fase 1 se organiza en torno a lo que sí existe:
+
+- **1a · Partidos, resultados y cuotas** de LaLiga y Segunda con football-data.co.uk: varias temporadas, estadísticas de equipo (tiros, córners, tarjetas) y cuotas de cierre. Aquí se construye toda la tubería (adaptador, raw, limpieza, carga) con el caso más sencillo, y se resuelven los **equipos**. Esto desbloquea entero el simulador v1.
+- **1b · Jugadores y minutos** con las actas oficiales de la RFEF: alineaciones, cambios, goles y tarjetas, de donde salen los minutos. Aquí entra la resolución de entidades de **jugadores**. Antes de empezar hay que verificar el formato de un acta real.
+- **1c · Valores de mercado, contratos, lesiones y xG.** Bloqueado hasta tener una fuente con permiso (consentimiento escrito de Sportmonks o Transfermarkt, o que Understat vuelva). El MVP funciona sin ellos.
+
+**Orden con las demás fases:** 1a → **Fase 2** (el simulador v1 solo necesita resultados y cuotas) → 1b → Fase 3. La regla de no pasar de fase se aplica por incremento: la Fase 2 empieza cuando 1a cumple su criterio de terminado.
 
 Después, 1ª, 2ª y 3ª RFEF (empezando por el grupo de Aragón) y ligas extranjeras. El modelo de datos guarda desde el principio el **nivel de datos** de cada competición:
 
 | Nivel | Categorías | Datos disponibles |
 |---|---|---|
-| Completo | LaLiga, Segunda, grandes ligas extranjeras | Eventos, xG, métricas de pase y defensa |
-| Intermedio | 1ª RFEF | xG de equipo y algo de detalle por jugador |
-| Básico | 2ª y 3ª RFEF, ligas menores | Actas: minutos, titularidades, goles, tarjetas, penaltis |
+| Completo | Ninguna de forma sostenible hoy (solo LaLiga 2015/16 vía StatsBomb) | Eventos, xG, métricas de pase y defensa |
+| Intermedio | LaLiga, Segunda | Resultados, estadísticas de equipo, cuotas, alineaciones y minutos |
+| Básico | 1ª y 2ª RFEF; 3ª RFEF si aparece fuente | Actas: minutos, titularidades, goles, tarjetas |
 
-La asignación de cada categoría a un nivel es provisional hasta la auditoría de fuentes (paso 1).
+Una competición sube de nivel cuando aparece una fuente con permiso; el modelo de datos no cambia.
 
 **Pasos**
-1. **Auditar las fuentes antes de programar.** Listar qué da cada una (Understat: xG/xA por jugador y partido; Transfermarkt: valores de mercado, plantillas, contratos, historial de clubes y lesiones; StatsBomb Open Data: eventos de algunas competiciones) y revisar sus condiciones de uso. A verificar:
-   - Si alguna fuente gratuita y con condiciones compatibles da xG de Segunda (Understat parece no cubrirla) y xG de equipo en 1ª RFEF.
-   - Que FBref ya no sirve para estadísticas avanzadas desde enero de 2026.
-   - De dónde salen las actas de RFEF, sus condiciones de uso y las implicaciones de protección de datos (RGPD) para jugadores no profesionales.
-   - De dónde sacar fin de contrato y situación de libre en categorías bajas.
-2. **Diseñar el modelo canónico:** `players`, `teams`, `competitions` (con su nivel de datos), `seasons`, `matches`, `player_match_stats`, `market_values`, `contracts`, `injuries`, `player_id_map`. Migraciones con Alembic (la primera activa también la extensión `vector`).
+1. **Auditar las fuentes antes de programar.** ✅ Hecho: ver [`docs/sources_audit.md`](sources_audit.md), con la lista de comprobaciones pendientes (formato de las actas de la RFEF, condiciones de football-data.co.uk, permisos de Sportmonks y Transfermarkt, RGPD).
+2. **Diseñar el modelo canónico:** `competitions` (con su nivel de datos), `seasons`, `teams`, `team_id_map`, `matches`, `match_odds` y `match_team_stats` (1a); `players`, `player_id_map` y `player_match_stats` (1b); `market_values`, `contracts` e `injuries` (1c, solo cuando haya fuente). Cada tabla se crea en el incremento que la usa. Migraciones con Alembic (la primera activa también la extensión `vector`).
 3. **Interfaz de fuente (patrón adaptador):** una clase abstracta `Source` con `fetch_players()`, `fetch_matches()`, etc. y una implementación por fuente.
 4. **Ingesta a raw:** guardar lo descargado sin tocar en Parquet, particionado por fuente/temporada/fecha. Respetar límites: pausas entre peticiones, caché local, reintentos.
 5. **Limpieza y normalización:** tipos, nombres de equipos unificados, posiciones mapeadas a un catálogo propio.
-6. **Resolución de entidades:** unir el mismo jugador entre fuentes por nombre aproximado (`rapidfuzz`) + fecha de nacimiento + club. Los casos dudosos van a un CSV de revisión manual que el pipeline respeta en la siguiente ejecución.
+6. **Resolución de entidades:** en 1a, equipos (por ejemplo, "Ath Madrid" en football-data frente a "Club Atlético de Madrid" en las actas), con una tabla de alias revisada a mano. En 1b, jugadores entre temporadas y competiciones, por nombre aproximado (`rapidfuzz`) + club + temporada, y fecha de nacimiento si el acta la trae. Los casos dudosos van a un CSV de revisión manual que el pipeline respeta en la siguiente ejecución.
 7. **Carga en Postgres con upserts** (idempotente).
 8. **Validación de datos:** tests que comprueben, por ejemplo, que la suma de minutos de un equipo por partido ronda 990 o que no hay jugadores sin ID canónico.
 9. **Automatizar la actualización semanal** con GitHub Actions o cron.
 
 **Conceptos que entender:** capas raw/clean/serving, idempotencia, upsert, por qué Parquet es columnar, resolución de entidades y por qué un fallo ahí contamina todo lo de encima.
 
-**Terminado cuando:** puedes consultar en SQL los minutos, el xG (donde exista), el valor de mercado y las lesiones de cualquier jugador de LaLiga o Segunda en una sola query, y reejecutar el pipeline no duplica nada.
+**Terminado cuando** (por incremento, y en todos reejecutar el pipeline no duplica nada):
+- **1a:** puedes consultar en SQL el resultado, las estadísticas de equipo y las cuotas de cierre de cualquier partido de LaLiga o Segunda de las temporadas cargadas, con equipos identificados por nuestro ID.
+- **1b:** puedes consultar en SQL los minutos, goles y tarjetas de cualquier jugador de LaLiga o Segunda en una sola query, y los minutos de cada equipo por partido cuadran (~990 más el descuento).
+- **1c:** cuando exista fuente, la misma query añade valor de mercado y lesiones.
 
 **Vídeos:** "De dónde saco los datos para analizar fútbol (y por qué es lo más difícil)"; "El problema de que un jugador tenga 3 nombres distintos".
 
@@ -89,7 +92,7 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 **Pasos**
 1. **Modelo base de Poisson:** parámetros de ataque y defensa por equipo + ventaja de local; goles esperados de cada equipo = exp(ataque propio − defensa rival + local).
 2. **Corrección Dixon-Coles** para los marcadores bajos (0-0, 1-0, 0-1, 1-1).
-3. **Ajuste con xG:** entrenar con xG o con una mezcla de xG y goles (el peso de cada uno se decide en el backtest). En competiciones sin xG, el modelo se entrena solo con goles y su backtest se mide aparte.
+3. **Más señal que los goles:** el v1 se entrena con **goles**, como el Dixon-Coles original (1997). Después se prueba en el backtest si añadir tiros y tiros a puerta (de football-data) mejora el RPS. El xG entra igual, como mezcla de xG y goles con el peso decidido en el backtest, solo si aparece una fuente con permiso (ver auditoría).
 4. **Decaimiento temporal:** peso exponencial para que los partidos recientes cuenten más; la vida media también se elige en el backtest.
 5. **Backtesting walk-forward:** recorrer temporadas pasadas jornada a jornada usando solo los datos disponibles en cada momento. Métricas: RPS y log loss.
 6. **Referencia externa:** comparar con las probabilidades implícitas de las cuotas de cierre de las casas de apuestas.
@@ -97,7 +100,7 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 8. **Salidas:** probabilidad de cada posición final, distribución de puntos y probabilidad de cada partido.
 9. **Visualización:** barras de probabilidades y evolución jornada a jornada.
 
-**Conceptos que entender:** distribución de Poisson, máxima verosimilitud, por qué el xG predice mejor que los goles, sobreajuste, validación walk-forward y fuga de datos (data leakage), qué mide el RPS, Monte Carlo e incertidumbre de parámetros.
+**Conceptos que entender:** distribución de Poisson, máxima verosimilitud, por qué los tiros y el xG suelen predecir mejor que los goles (más señal y menos azar), sobreajuste, validación walk-forward y fuga de datos (data leakage), qué mide el RPS, Monte Carlo e incertidumbre de parámetros.
 
 **Terminado cuando:** el backtest de al menos dos temporadas da un RPS estable y conoces la distancia frente a las casas de apuestas. Cada parámetro añadido tiene su mejora documentada.
 
@@ -107,7 +110,9 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 
 ## Fase 3 · Buscador de jugadores MVP
 
-**Objetivo:** una web donde eliges un jugador o un perfil, pones filtros (posición, edad, valor máximo, liga) y obtienes los jugadores más parecidos con su comparación visual.
+**Objetivo:** una web donde eliges un jugador o un perfil, pones filtros (posición, edad, minutos, liga; valor máximo cuando haya fuente) y obtienes los jugadores más parecidos con su comparación visual.
+
+> Con las fuentes actuales (actas: minutos, goles, tarjetas), las métricas por jugador son pocas. Hasta que aparezca una fuente de eventos o xG con permiso, el buscador tendrá perfiles más pobres: el paso 1 se adapta a las métricas disponibles y se muestra el nivel de confianza.
 
 **Pasos**
 1. **Catálogo de métricas por posición:** 15–25 métricas relevantes para cada grupo (porteros, centrales, laterales, mediocentros, extremos, delanteros).
@@ -131,7 +136,7 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 
 **Conceptos que entender:** normalización por 90 minutos y percentiles, similitud del coseno, vecinos más cercanos y por qué HNSW es aproximado pero rápido, por qué pgvector y no una base de datos vectorial dedicada, reducción de dimensiones (UMAP), arquitectura en capas.
 
-**Terminado cuando:** buscas "parecidos a X, menos de 10 M€, menos de 25 años" y obtienes en menos de un segundo resultados que se pueden defender con el radar.
+**Terminado cuando:** buscas "parecidos a X, menos de 25 años" (y "menos de 10 M€" si hay fuente de valores) y obtienes en menos de un segundo resultados que se pueden defender con el radar.
 
 **Vídeos:** "Busco el sustituto de [estrella] por menos de 10 M€"; "El jugador más infravalorado de LaLiga según mi IA"; "Hago la planificación del Real Zaragoza con su presupuesto"; "Cómo encuentra la IA jugadores parecidos" (explicación del mapa 2D).
 
@@ -164,12 +169,12 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 
 **Pasos**
 1. **Datos de presencia en el campo:** quién estaba en el campo en cada tramo del partido (stints), a partir de alineaciones y cambios.
-2. **Impacto por jugador con RAPM:** regresión ridge de la diferencia de xG por tramo sobre los jugadores presentes (+1 equipo local, −1 visitante). Ridge porque en fútbol los jugadores casi siempre coinciden y sin regularizar los coeficientes salen disparatados.
+2. **Impacto por jugador con RAPM:** regresión ridge de la diferencia de xG por tramo (o de goles si no hay xG; es mucho más ruidoso y habrá que medir si da algo útil) sobre los jugadores presentes (+1 equipo local, −1 visitante). Ridge porque en fútbol los jugadores casi siempre coinciden y sin regularizar los coeficientes salen disparatados.
 3. **Prior con estadísticas individuales:** que el RAPM parta de un rating basado en las métricas de la fase 3, para estabilizar a los jugadores con pocos minutos.
 4. **Profundidad de plantilla:** para cada posición, quién juega cuando falta el titular, sacado de los partidos en que estuvo ausente.
 5. **Fuerza del equipo por partido** = base del equipo + Σ (impacto del jugador − impacto de su sustituto) × minutos esperados. Conectar con el modelo de la fase 2.
 6. **Escenarios:** una entidad `Scenario` con ausencias (jugador, desde, hasta). El motor simula escenario base y alternativo con la misma semilla aleatoria en cada iteración (números aleatorios comunes).
-7. **Lesiones reales:** cargar las bajas actuales de Transfermarkt para que la simulación base ya las tenga en cuenta.
+7. **Lesiones reales:** cargar las bajas actuales para que la simulación base ya las tenga en cuenta. Depende de 1c: sin fuente con permiso, las bajas se introducen a mano en el escenario.
 8. **Otros factores, solo si mejoran el backtest:** días de descanso y partidos europeos entre semana, rotaciones, fichajes de invierno, prior para recién ascendidos.
 9. **Visualización de escenarios:** probabilidades enfrentadas con y sin el jugador, distribuciones de puntos superpuestas y la caída de probabilidad partido a partido durante la baja.
 
@@ -186,7 +191,7 @@ La asignación de cada categoría a un nivel es provisional hasta la auditoría 
 **Objetivo:** responder "¿cuántos goles metería [jugador] en [equipo]?" con una distribución de goles simulada y un rango honesto, no con un número.
 
 **Pasos**
-1. **Dataset de saltos:** jugadores que cambiaron de categoría o liga, con sus estadísticas antes y después (cada fila: temporada en origen → temporada en destino). Historial de clubes de Transfermarkt + datos de la Fase 1.
+1. **Dataset de saltos:** jugadores que cambiaron de categoría o liga, con sus estadísticas antes y después (cada fila: temporada en origen → temporada en destino). Los saltos se detectan con las actas de la RFEF de varias temporadas (el mismo jugador aparece en otra competición), gracias a la resolución de entidades de 1b; el historial de clubes de Transfermarkt solo si hay permiso.
 2. **Modelo de traducción:** predice el ritmo del jugador en destino (goles por 90; tiros o xG por 90 donde existan) a partir de su ritmo en origen, edad, peso en los goles de su equipo, nivel de ambos equipos y de ambas categorías. Regresión bayesiana jerárquica (PyMC): tira hacia la media cuando hay pocos datos y da la incertidumbre de serie.
 3. **Modelo de minutos:** probabilidad de ser titular y minutos esperados en el equipo destino, según la competencia en su posición (profundidad de plantilla de la Fase 5).
 4. **Simulación de temporada:** con el motor de la Fase 2, en cada partido el equipo genera ocasiones según su fuerza y la del rival, y el jugador recibe su parte según su papel y sus minutos. 10.000 temporadas.

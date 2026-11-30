@@ -9,7 +9,7 @@ Plataforma de datos de fútbol con dos productos encima:
 
 Los dos comparten la misma base de datos (jugadores, partidos, minutos, valores de mercado y lesiones), así que cada fuente nueva mejora ambos a la vez.
 
-> **Estado:** Fase 0 (entorno). Todavía no hay datos ni modelos.
+> **Estado:** Fase 1 (plataforma de datos), auditoría de fuentes. Todavía no hay datos ni modelos.
 
 ## Requisitos
 
@@ -67,7 +67,7 @@ Flujo de datos: fuentes (Understat, Transfermarkt, StatsBomb Open Data) → raw 
 
 ## Hoja de ruta
 
-- [ ] **0. Entorno**: monorepo, herramientas, Docker, CI
+- [x] **0. Entorno**: monorepo, herramientas, Docker, CI
 - [ ] **1. Plataforma de datos mínima**: LaLiga y Segunda, 2-3 temporadas, resolución de entidades
 - [ ] **2. Simulador v1**: Poisson + Dixon-Coles con xG, backtesting walk-forward, Monte Carlo
 - [ ] **3. Buscador MVP**: features, pgvector, perfiles de rol, API y web

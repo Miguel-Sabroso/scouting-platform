@@ -167,6 +167,16 @@ Una competición sube de nivel cuando aparece una fuente con permiso; el modelo 
 
 **Objetivo:** simular escenarios como "Lamine Yamal se lesiona dos meses" y mostrar la diferencia en puntos y probabilidades frente a que juegue.
 
+**Cómo funciona un escenario de lesión** (ejemplo: "X se lesiona 6 jornadas"):
+1. **Qué partidos se pierde:** las fechas de la baja se cruzan con el calendario, así que se sabe contra qué rivales no juega. No es lo mismo perderse al Madrid y al Barça que a dos equipos de abajo.
+2. **Quién le sustituye:** la profundidad de plantilla (paso 4) dice quién jugaría esos minutos y con qué probabilidad, según lo que pasó cuando X ya faltó otras veces.
+3. **Cuánto se pierde:** la fuerza del equipo en esos partidos baja según la diferencia entre el impacto de X y el de su sustituto (paso 5). Si el suplente es casi igual de bueno, la baja apenas se nota.
+4. **Muchas temporadas, no una:** se simula el resto de temporada 10.000 veces con X disponible y otras 10.000 sin él, con los mismos números aleatorios (paso 6). Salen **distribuciones**, no un único resultado: puntos esperados con su rango, probabilidad de cada posición final y la diferencia entre los dos escenarios.
+
+Ejemplo de salida: "Sin X, el equipo pierde de media 2,1 puntos (entre 0 y 5 en el 80 % de las simulaciones), y su probabilidad de acabar entre los 4 primeros baja del 62 % al 51 %". Siempre aproximado y siempre con su rango.
+
+**Datos que necesita:** alineaciones y minutos por partido (1b) para saber quién juega y quién sustituye. Funciona con goles, pero con xG o tiros por jugador sería bastante más preciso.
+
 **Pasos**
 1. **Datos de presencia en el campo:** quién estaba en el campo en cada tramo del partido (stints), a partir de alineaciones y cambios.
 2. **Impacto por jugador con RAPM:** regresión ridge de la diferencia de xG por tramo (o de goles si no hay xG; es mucho más ruidoso y habrá que medir si da algo útil) sobre los jugadores presentes (+1 equipo local, −1 visitante). Ridge porque en fútbol los jugadores casi siempre coinciden y sin regularizar los coeficientes salen disparatados.

@@ -225,7 +225,29 @@ Una recomendación recibida por otra vía proponía este MVP de bajo coste: **AP
 | Jugadores, alineaciones y minutos (1b) | API-Football **o** actas de la RFEF | 🟡 Se decide al llegar a 1b, comparando la licencia y los datos de API-Football con el formato real de las actas. |
 | Lesiones, valores y xG (1c) | Ninguna por ahora | 🔴 Bloqueado. API-Football podría cubrir lesiones si su licencia lo permite. |
 
-**Verificación pendiente de API-Football** (antes de 1b, en el navegador): licencia y términos (guardar datos, publicar en vídeos, atribución, uso comercial), los de RapidAPI si se contrata por ahí, cobertura de Segunda y desde qué temporada, y si da minutos por jugador y partido, lesiones y xG.
+**Lo que se sabe de API-Football (2026-12-02):**
+- ✅ Ya no está en RapidAPI: su ficha devuelve "API not found". Se contrata directamente.
+- ✅ Su web y la de API-SPORTS (`api-sports.io`) bloquean la lectura automática con una verificación anti-bots, que tampoco pasa en el navegador integrado.
+- 🟡 Según resúmenes de buscador de sus términos: los datos vienen de socios ("partners"); está prohibido revenderlos; y la distribución en apuestas, televisión, fantasy o "cualquier distribución en medios masivos" puede requerir licencias adicionales de los titulares de derechos. **Hay que leer esa cláusula:** decide si publicar en TikTok/YouTube está cubierto.
+- 🟡 Otros proyectos que la usan muestran una atribución en cada página; no se ha confirmado si es obligatoria.
+
+**Términos de API-Football leídos** ✅ (texto completo pegado por el usuario; `api-football.com/terms` y `api-sports.io/terms` son idénticos, última actualización 21 de mayo de 2025, ley francesa):
+
+| Tema | Qué dice | Lectura |
+|---|---|---|
+| Reventa | "it is prohibited to resell this data to third parties… you cannot directly sell the data we provide". Los datos son para crear "applications, websites, fantasy soccer games etc." | 🟢 No nos afecta: no vamos a vender datos. |
+| Guardar los datos | No hay ninguna cláusula que lo prohíba. | 🟢 A diferencia de Sportmonks, guardarlos en nuestra base de datos no está prohibido. |
+| Atribución | No se exige. | 🟢 |
+| Publicar | "We do not provide a 'license' for the use and publication of the data… Any license or permission to publish the data must be requested by the user from the competent authorities." Además, algunos datos pueden tener derechos de terceros (ligas, federaciones) y es responsabilidad del usuario obtener las autorizaciones. | 🟡 **No lo prohíben, pero tampoco lo autorizan:** pasan al usuario la responsabilidad frente a los titulares de derechos (LaLiga, RFEF…). |
+| Medios masivos | La distribución en apuestas, televisión, fantasy o "any mass media distribution may require additional licenses from the relevant rights holders". | 🟡 Un canal personal de TikTok o YouTube no parece "televisión" ni "medio masivo" en el sentido habitual, pero el término no está definido. Zona gris. |
+| Reclamaciones | Si un titular de derechos (liga, federación) se queja del uso que hace un cliente, pueden suspender la cuenta al momento y sin reembolso. | 🟡 Riesgo asumible para un proyecto personal: el peor caso es perder el acceso. |
+| Logos e imágenes | Se entregan solo "for identification and descriptive purposes"; API-Football no tiene derechos sobre ellos y su uso puede requerir licencia de los titulares. | 🔴 **No usar escudos ni fotos de jugadores de la API en los vídeos.** |
+| Plan gratuito | Acceso a todos los endpoints, pero "limited in terms of available data", y lo pueden cambiar sin aviso. | ❓ Hay que ver qué temporadas incluye. |
+| Pago | En su panel: prepago, sin reembolso. Los términos aún mencionan RapidAPI, pero allí ya no aparece. | Contratar, si hace falta, en `dashboard.api-football.com`. |
+
+**Conclusión:** API-Football es la fuente **más permisiva** de las revisadas: deja guardar, no exige atribución y no prohíbe publicar. Lo que no hace es *concederte* derechos que no tiene: la responsabilidad frente a LaLiga o la RFEF es tuya. Con las reglas de publicación de CLAUDE.md (resultados derivados, nada de datos crudos, ni logos ni fotos) el riesgo es bajo. **Es apta para 1b**, si sus datos lo confirman.
+
+**Verificación pendiente de API-Football** (antes de 1b, con una cuenta gratuita que crea el usuario y su endpoint `leagues`, que devuelve la cobertura por temporada): licencia y términos (guardar datos, publicar en vídeos, atribución, uso comercial), los de RapidAPI si se contrata por ahí, cobertura de Segunda y desde qué temporada, y si da minutos por jugador y partido, lesiones y xG.
 
 ---
 

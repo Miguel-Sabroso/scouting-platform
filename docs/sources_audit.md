@@ -198,6 +198,37 @@ El modelo de datos mantiene los tres niveles, para cuando aparezca una fuente de
 
 ---
 
+## 6. Revisión de una recomendación externa (2026-12-02)
+
+Una recomendación recibida por otra vía proponía este MVP de bajo coste: **API-Football** (vía RapidAPI) para lesiones, alineaciones, cuotas y predicciones; **Sportmonks** (plan gratuito o de 29 €); **worldfootballR / soccerdata** para extraer de FBref métricas avanzadas y de Transfermarkt valores y lesiones; y **StatsBomb Open Data** para gráficos. Revisión punto por punto:
+
+| Afirmación | Valoración |
+|---|---|
+| "worldfootballR / soccerdata extraen de FBref xG, xA, acciones de creación de tiro y presiones de decenas de ligas" | 🔴 **Desactualizado.** FBref perdió esas métricas en enero de 2026 (sección 2.4). Las librerías solo pueden extraer lo que la web muestra. Además, worldfootballR es un paquete **de R**, no de Python; el equivalente en Python es `soccerdata`. |
+| "…y de Transfermarkt valores de mercado y lesiones: datos abiertos" | 🔴 **No son datos abiertos.** Son *scrapers*: extraen la web de Transfermarkt, cuyos términos prohíben el acceso automatizado y cuya licencia RSL prohíbe los usos de IA (sección 2.2). Que una librería lo haga fácil no lo convierte en permitido. Choca con la decisión de CLAUDE.md "solo fuentes cuyas condiciones permitan nuestro uso". |
+| "Sportmonks plan gratuito (2 ligas)" | 🟡 El plan gratuito no se pudo confirmar. Hay indicios de que solo cubre ligas como la danesa y la escocesa, **no LaLiga**. Y en cualquier plan, sus términos exigen consentimiento escrito para guardar y publicar datos (sección 2.9). |
+| "API-Football: gratis 100 peticiones/día o ~19 $/mes; más de 1.100 ligas, lesiones, alineaciones, estadísticas por jugador, cuotas" | 🟡 **Plausible, pero sin verificar.** Su web bloquea la lectura automática. El buscador confirma el plan gratuito de 100 peticiones/día con "acceso a toda la API". **No se ha leído su licencia**, y es lo que decide si se puede guardar y publicar, igual que con Sportmonks. Es la candidata que más merece verificarse (sección 7). |
+| "Usar las predicciones y probabilidades de API-Football para alimentar el Monte Carlo" | 🔴 **Desvirtúa el proyecto.** El simulador tiene que usar *nuestro* modelo. Las probabilidades de terceros sirven como **referencia contra la que medirnos** (Fase 2, paso 6), y para eso ya tenemos las cuotas de cierre de football-data.co.uk. |
+| "StatsBomb Open Data para mapas de tiros y pases en los vídeos" | 🟢 Correcto, con las condiciones de la sección 2.3: logo de StatsBomb obligatorio, no redistribuir los datos y nada de explotación comercial de los análisis. Solo LaLiga 2015/16 completa y partidos del Barça. |
+| "Lesión: diferencial de puntos y xG del equipo con y sin el jugador en 2 años, y ajustar la fuerza en el Monte Carlo" | 🟡 **Sirve como borrador, no como método.** Es un *on/off split* y tiene tres problemas: (1) **confusión**, porque los partidos sin el jugador no son al azar (rotaciones ante rivales flojos, varias bajas a la vez, cambios de entrenador); (2) **muestra pequeña**, porque 10 partidos sin Rodri dan un diferencial casi todo ruido; (3) **falsa precisión**, porque "del 68 % al 41 %" esconde un intervalo enorme. Es justo lo que corrige la Fase 5: RAPM con prior, nivel de reemplazo y números aleatorios comunes. Como versión 0 vale si se enseña con su incertidumbre. Y sin fuente de xG solo se puede hacer con goles. |
+| "No hace falta entrenar una red neuronal para el MVP" | 🟢 De acuerdo. El plan nunca lo propuso: Dixon-Coles, ridge y modelos bayesianos. |
+| "Métricas visualmente atractivas (xG, pases progresivos, mapas de calor)" | 🟡 El objetivo es razonable, pero esas métricas necesitan **datos de eventos**, que hoy solo tenemos de StatsBomb (limitado). Lo que se puede enseñar a coste cero son las **simulaciones y probabilidades**, que salen de nuestro modelo y de datos de resultados. |
+
+**Conclusión:** de la recomendación se queda StatsBomb (como ya estaba) y **verificar API-Football**. Se descartan worldfootballR/soccerdata y el plan gratuito de Sportmonks.
+
+## 7. Fuentes del MVP
+
+| Para qué | Fuente | Estado |
+|---|---|---|
+| Resultados, estadísticas de equipo y cuotas de cierre (1a y Fase 2) | football-data.co.uk | 🟢 Elegida. Pendiente de leer sus condiciones antes de la primera descarga. |
+| Gráficos de eventos para vídeos (mapas de tiros), experimentos con xG | StatsBomb Open Data | 🟢 Elegida, con sus condiciones. |
+| Jugadores, alineaciones y minutos (1b) | API-Football **o** actas de la RFEF | 🟡 Se decide al llegar a 1b, comparando la licencia y los datos de API-Football con el formato real de las actas. |
+| Lesiones, valores y xG (1c) | Ninguna por ahora | 🔴 Bloqueado. API-Football podría cubrir lesiones si su licencia lo permite. |
+
+**Verificación pendiente de API-Football** (antes de 1b, en el navegador): licencia y términos (guardar datos, publicar en vídeos, atribución, uso comercial), los de RapidAPI si se contrata por ahí, cobertura de Segunda y desde qué temporada, y si da minutos por jugador y partido, lesiones y xG.
+
+---
+
 ## Fuentes consultadas
 
 - Understat: respuesta directa de `understat.com` (página de mantenimiento) y el informe de la caída en [solopredict.com/blog/is-understat-down](https://solopredict.com/blog/is-understat-down) y [tommaso-quatraro/schieraxi#756](https://github.com/tommaso-quatraro/schieraxi/issues/756).

@@ -34,7 +34,7 @@ scouting-platform/
 └── compose.yaml     # servicios locales (PostgreSQL + pgvector)
 ```
 
-Flujo de datos: fuentes (football-data.co.uk, actas de la RFEF; StatsBomb Open Data para experimentos; ver `docs/sources_audit.md`) → ingesta con adaptadores → raw en Parquet (inmutable) → limpieza + resolución de entidades → PostgreSQL (+ pgvector) → buscador y simulador → API → web.
+Flujo de datos: fuentes (football-data.co.uk, actas de la RFEF; StatsBomb Open Data para experimentos; ver `docs/sources_audit.md`) → ingesta con adaptadores → raw en su formato original (inmutable) → clean en Parquet → limpieza + resolución de entidades → PostgreSQL (+ pgvector) → buscador y simulador → API → web.
 
 ### Dependencias entre módulos
 - `core` lo puede importar cualquiera; `core` no importa nada del proyecto. Contiene solo configuración y vocabulario canónico: sin red, sin disco y sin lógica de negocio.
@@ -62,7 +62,7 @@ Flujo de datos: fuentes (football-data.co.uk, actas de la RFEF; StatsBomb Open D
 - Tipado en todas las funciones públicas; modelos de dominio con dataclasses o Pydantic.
 - Configuración con `pydantic-settings` y variables de entorno. **Nunca** credenciales en el código; `.env` en `.gitignore`.
 - Base de datos: PostgreSQL + pgvector en Docker; migraciones con Alembic.
-- Datos analíticos: Polars o pandas; almacenamiento raw en Parquet.
+- Datos analíticos: Polars. Raw en el formato original de la fuente; clean y siguientes en Parquet.
 - Scraping responsable: pausas entre peticiones, caché local, reintentos con backoff y respeto a las condiciones de uso de cada fuente.
 - Tests: unitarios para la lógica (sin BD) y tests de calidad de datos en cada carga.
 - **Git:** una rama por paso del plan, merge local a `main` con `--ff-only` y push (sin PRs). **Los commits los hago yo:** Claude no ejecuta `git commit`; propone un mensaje de una sola línea que resuma lo importante, sin `Co-Authored-By` ni ninguna atribución a Claude.
@@ -78,6 +78,7 @@ uv run pre-commit run --all-files   # pasa todos los hooks a mano
 uv run pytest               # tests
 uv run ruff check . && uv run mypy .
 uv run python -m data_platform fetch-raw   # descarga raw de football-data (2012/13 → actual) a data/raw/
+uv run python -m data_platform clean       # raw → tablas limpias en Parquet en data/clean/ (matches, team_stats, odds)
 ```
 (Actualizar esta sección según se añadan comandos.)
 
@@ -114,6 +115,8 @@ No se pasa de fase hasta cumplir su criterio de terminado y que yo pueda explica
 - Fase actual: **1**. Paso 1 (auditoría de fuentes) en `docs/sources_audit.md`.
 - Hallazgos clave: Understat caído desde ~2026-11-03; no hay xG gratuito y utilizable; Transfermarkt no es automatizable (licencia RSL `ai-all`, términos); football-data.co.uk cubre resultados y cuotas de LaLiga y Segunda; las actas de la RFEF son la candidata para alineaciones y minutos.
 - Plan reordenado (1a → Fase 2 → 1b → Fase 3; simulador v1 con goles).
-- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; siguiente, 1a.2 limpieza (CSV → Parquet con Polars). Después, 1a.3 alias de equipos, 1a.4 esquema y Alembic, y 1a.5 carga con upserts y tests de calidad. Cuotas: solo de cierre, 1X2 y más/menos 2,5, de Pinnacle y la media.
+- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; 1a.2 limpieza ✅ (30 temporadas → `matches`, `team_stats`, `odds`); siguiente, 1a.3 alias de equipos. Después, 1a.4 esquema y Alembic, y 1a.5 carga con upserts y tests de calidad.
+- Para 1a.3: football-data usa "Leonesa" y "Cultural Leonesa" para el mismo club (y "Murcia" y "UCAM Murcia" son clubes distintos).
+- Para 1a.5: 5 partidos tienen cuotas medias con un margen imposible (<0 % o >15 %); se marcan como no válidos para la comparación, no se borran. Cuotas: solo de cierre, 1X2 y más/menos 2,5, de Pinnacle y la media.
 - Raw en el formato original (CSV) con un `.meta.json` al lado; Parquet a partir de la capa clean.
 - En paralelo (lo hace el usuario): pedir por correo consentimiento a Sportmonks y Transfermarkt; verificar en el navegador un acta real de la RFEF.

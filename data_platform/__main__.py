@@ -1,4 +1,8 @@
-"""Command line entry point: `uv run python -m data_platform <command>`."""
+"""Command line entry point: `uv run python -m data_platform <command>`.
+
+This is the composition root: the only place that builds concrete objects
+(HTTP client, stores, sources) and wires them together.
+"""
 
 import argparse
 import sys
@@ -7,30 +11,37 @@ from datetime import date
 
 from core.domain import Competition, Season
 from core.settings import get_settings
+from data_platform.clean.pipeline import clean_football_data
+from data_platform.clean.store import CleanStore
 from data_platform.raw.ingest import ingest_raw
 from data_platform.raw.store import RawStore
 from data_platform.sources.football_data import FootballDataSource
 from data_platform.sources.http import PoliteClient
 
 
-def _build_parser(current: Season) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m data_platform")
-    commands = parser.add_subparsers(dest="command", required=True)
-
-    fetch = commands.add_parser("fetch-raw", help="download raw files from football-data.co.uk")
-    fetch.add_argument(
+def _add_scope_arguments(parser: argparse.ArgumentParser, current: Season) -> None:
+    parser.add_argument(
         "--competitions",
         nargs="+",
         choices=[c.value for c in Competition],
         default=[c.value for c in Competition],
         help="canonical competition codes (default: all)",
     )
-    fetch.add_argument(
+    parser.add_argument(
         "--from", dest="first", type=int, default=2012, help="first season start year"
     )
-    fetch.add_argument(
+    parser.add_argument(
         "--to", dest="last", type=int, default=current.start_year, help="last season start year"
     )
+
+
+def _build_parser(current: Season) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m data_platform")
+    commands = parser.add_subparsers(dest="command", required=True)
+    fetch = commands.add_parser("fetch-raw", help="download raw files from football-data.co.uk")
+    _add_scope_arguments(fetch, current)
+    clean = commands.add_parser("clean", help="raw football-data CSVs -> clean Parquet tables")
+    _add_scope_arguments(clean, current)
     return parser
 
 
@@ -40,15 +51,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     seasons = [Season(year) for year in range(args.first, args.last + 1)]
     competitions = [Competition(code) for code in args.competitions]
-    store = RawStore(get_settings().data_dir / "raw")
+    data_dir = get_settings().data_dir
+    raw_store = RawStore(data_dir / "raw")
 
-    with PoliteClient() as client:
-        outcomes = ingest_raw(FootballDataSource(client), store, competitions, seasons, current)
+    if args.command == "fetch-raw":
+        with PoliteClient() as client:
+            source = FootballDataSource(client)
+            outcomes = ingest_raw(source, raw_store, competitions, seasons, current)
+        lines = [(o.competition, o.season, o.status, o.detail) for o in outcomes]
+        failed = sum(o.status == "failed" for o in outcomes)
+    else:
+        clean_store = CleanStore(data_dir / "clean")
+        results = clean_football_data(raw_store, clean_store, competitions, seasons)
+        lines = [(r.competition, r.season, r.status, r.detail) for r in results]
+        failed = sum(r.status != "cleaned" for r in results)
 
-    for o in outcomes:
-        print(f"{o.competition.value} {o.season.label:8} {o.status:9} {o.detail}")
-    failed = sum(o.status == "failed" for o in outcomes)
-    print(f"\n{len(outcomes)} files: {failed} failed")
+    for competition, season, status, detail in lines:
+        print(f"{competition.value} {season.label:8} {status:11} {detail}")
+    print(f"\n{len(lines)} seasons: {failed} not ok")
     return 1 if failed else 0
 
 

@@ -79,7 +79,8 @@ Leyenda de verificación:
 | Acceso | ✅ CSV directos por temporada: `https://www.football-data.co.uk/mmz4281/{AAAA}/SP1.csv` (LaLiga) y `SP2.csv` (Segunda). Se descargó `2526/SP2.csv`: 462 partidos, la temporada completa (22 equipos × 21). |
 | Columnas | ✅ Fecha y hora, equipos, goles al descanso y finales, tiros y tiros a puerta, faltas, córners, amarillas y rojas, y cuotas 1X2, más/menos 2,5 goles y hándicap asiático de varias casas (Bet365, Pinnacle, Betfair Exchange…), **con columnas de cierre** (`PSCH`, `PSCD`, `PSCA`, `AvgCH`…). |
 | Datos por jugador | ✅ No tiene. |
-| Condiciones de uso | ❓ No leídas. Es una web pensada para descargar estos CSV gratis. Pendiente de leer sus notas y condiciones. |
+| Condiciones de uso | ✅ No tiene página de términos, solo un aviso de responsabilidad (`disclaimer.php`): no garantizan que los datos sean correctos y no se responsabilizan de pérdidas en apuestas. Nada prohíbe descargar ni usar los CSV. Uso respetuoso: cada temporada cerrada se descarga una sola vez, con pausas entre peticiones, y los CSV no se suben al repo. |
+| Cobertura comprobada (2026-12-02) | ✅ LaLiga: tiros desde 2005/06, cierre de Pinnacle de 2012/13 a 2025/26, cierre medio de todas las casas desde 2019/20. Segunda: cierre de Pinnacle desde 2012/13, tiros desde 2017/18. **2026/27: xG de equipo (`HxG`/`AxG`) en todos los partidos de las dos ligas, pero sin cuotas de Pinnacle.** Segunda 2012/13 tiene 464 filas en vez de 462: pendiente de investigar en la limpieza. |
 | Veredicto | 🟢 **Fuente principal para el simulador v1** (resultados) y para la referencia de las casas de apuestas (cuotas de cierre). Es una descarga de archivos, no scraping. |
 
 ### 2.6 Actas de la RFEF

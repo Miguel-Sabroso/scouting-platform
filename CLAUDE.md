@@ -22,8 +22,8 @@ Monolito modular en un monorepo. Los módulos se comunican por interfaces claras
 
 ```
 scouting-platform/
-├── core/            # configuración (pydantic-settings) compartida por todos los módulos
-├── data_platform/   # adaptadores por fuente, ingesta raw, normalización, resolución de entidades
+├── core/            # núcleo compartido: configuración + vocabulario canónico (Competition, Season)
+├── data_platform/   # una carpeta por capa: sources/ (descargan) → raw/ → clean/ → entities/ → db/
 ├── features/        # métricas por 90', percentiles por posición, ajuste por liga, vectores
 ├── scouting/        # búsqueda por similitud (pgvector) + capa LLM
 ├── simulation/      # modelo de partido, impacto por jugador (RAPM), Monte Carlo, escenarios
@@ -35,6 +35,14 @@ scouting-platform/
 ```
 
 Flujo de datos: fuentes (football-data.co.uk, actas de la RFEF; StatsBomb Open Data para experimentos; ver `docs/sources_audit.md`) → ingesta con adaptadores → raw en Parquet (inmutable) → limpieza + resolución de entidades → PostgreSQL (+ pgvector) → buscador y simulador → API → web.
+
+### Dependencias entre módulos
+- `core` lo puede importar cualquiera; `core` no importa nada del proyecto. Contiene solo configuración y vocabulario canónico: sin red, sin disco y sin lógica de negocio.
+- `data_platform` es el único módulo que **escribe** en la base de datos y es el dueño del esquema.
+- `features`, `scouting` y `simulation` **leen** de la base de datos; no importan código interno de `data_platform`.
+- `api` solo llama a los *services* de `scouting` y `simulation`.
+- Dentro de cada módulo, `__main__.py` es la raíz de composición: el único sitio que crea objetos concretos y los conecta. El resto recibe sus dependencias, lo que permite testear sin red ni base de datos.
+- Los tests reflejan la estructura del código (`tests/core/`, `tests/data_platform/raw/`…), con `__init__.py` en cada carpeta.
 
 ### Principios
 - **Patrón adaptador para fuentes:** cada fuente implementa la interfaz `Source`. Cambiar o añadir una fuente no toca el resto del sistema.
@@ -69,6 +77,7 @@ uv run pre-commit install   # engancha los hooks a git (una vez por clon)
 uv run pre-commit run --all-files   # pasa todos los hooks a mano
 uv run pytest               # tests
 uv run ruff check . && uv run mypy .
+uv run python -m data_platform fetch-raw   # descarga raw de football-data (2012/13 → actual) a data/raw/
 ```
 (Actualizar esta sección según se añadan comandos.)
 
@@ -105,5 +114,6 @@ No se pasa de fase hasta cumplir su criterio de terminado y que yo pueda explica
 - Fase actual: **1**. Paso 1 (auditoría de fuentes) en `docs/sources_audit.md`.
 - Hallazgos clave: Understat caído desde ~2026-11-03; no hay xG gratuito y utilizable; Transfermarkt no es automatizable (licencia RSL `ai-all`, términos); football-data.co.uk cubre resultados y cuotas de LaLiga y Segunda; las actas de la RFEF son la candidata para alineaciones y minutos.
 - Plan reordenado (1a → Fase 2 → 1b → Fase 3; simulador v1 con goles).
-- Siguiente paso: 1a, empezando por verificar las condiciones de uso de football-data.co.uk y proponer el diseño de las tablas de 1a.
+- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; siguiente, 1a.2 limpieza (CSV → Parquet con Polars). Después, 1a.3 alias de equipos, 1a.4 esquema y Alembic, y 1a.5 carga con upserts y tests de calidad. Cuotas: solo de cierre, 1X2 y más/menos 2,5, de Pinnacle y la media.
+- Raw en el formato original (CSV) con un `.meta.json` al lado; Parquet a partir de la capa clean.
 - En paralelo (lo hace el usuario): pedir por correo consentimiento a Sportmonks y Transfermarkt; verificar en el navegador un acta real de la RFEF.

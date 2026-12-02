@@ -1,22 +1,31 @@
 """Application settings, read from environment variables and the local .env file."""
 
 from functools import cache
+from pathlib import Path
 from urllib.parse import quote
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Repository root (core/ lives directly under it). Anchoring paths here means
+# commands behave the same whatever directory they are run from.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 
 class Settings(BaseSettings):
     """Typed configuration. Environment variables take precedence over .env."""
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     postgres_user: str
     postgres_password: SecretStr
     postgres_db: str
     postgres_host: str = "localhost"
     postgres_port: int = 5432
+
+    data_dir: Path = PROJECT_ROOT / "data"
 
     @property
     def database_url(self) -> str:

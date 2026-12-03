@@ -147,7 +147,7 @@ Revisados como posibles fuentes de xG, lesiones y estadísticas avanzadas de jug
 
 **Veredicto:** 🔴 para el MVP, 🟡 para después. Las dos venden a empresas, con precio a medida, y lo que se puede publicar lo fija un contrato, no unos términos públicos: el mismo problema que Sportmonks, pero más caro. STATSCORE es la que más merece un correo, porque su nivel LEGEND trae justo lo que nos falta (xG, lesiones, traspasos) y menciona una prueba gratuita. Opta deja claro en su web que no está pensada para particulares.
 
-**Siguiente paso:** correo a STATSCORE (sección 5, punto 10) preguntando por uso personal no comercial con vídeos de resultados derivados, precio, prueba gratuita, histórico y permiso para guardar los datos.
+**Siguiente paso:** correo a STATSCORE (sección 5, punto 10) preguntando por uso personal hoy (vídeos de resultados derivados) y un posible uso comercial con clubes más adelante, precio de cada etapa, prueba gratuita, histórico y permiso para guardar los datos.
 
 ---
 

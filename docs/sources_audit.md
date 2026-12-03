@@ -130,6 +130,25 @@ Leyenda de verificación:
 
 **Lectura de Sportmonks:** pagar **no da derecho** a guardar los datos en nuestra base de datos ni a publicarlos en vídeos. Las dos cosas necesitan consentimiento escrito. Es la lección general de esta sección: con estas APIs se paga por *acceder*, no por *publicar*.
 
+### 2.10 Proveedores para después del MVP: Opta y STATSCORE (2026-12-03)
+
+Revisados como posibles fuentes de xG, lesiones y estadísticas avanzadas de jugador una vez terminado el MVP.
+
+| | Opta (Stats Perform) | STATSCORE SportsAPI |
+|---|---|---|
+| Empresa | Stats Perform, Londres | STATSCORE sp. z o.o., Katowice (Polonia). Su política de privacidad menciona servidores de LSports. ✅ |
+| Clientes | ✅ Sus FAQ de precios: productos pensados "for organisations rather than individual use". Dicen trabajar con startups y organizaciones pequeñas. | 🟡 Casas de apuestas y medios (resumen de su página de producto). |
+| Cobertura | 🟡 Proveedor de referencia de eventos y xG (por eso FBref perdió esas métricas en 2026). Licencia por competición, país o nivel de datos ✅. Cobertura de Segunda y RFEF no comprobada. | Más de 1.000 ligas de fútbol, en cuatro niveles ✅: **STARTER** (calendario, resultados, clasificación), **EDGE** (alineaciones, goleadores, estadísticas básicas de jugador), **ELITE** (detalle del partido, formaciones, árbitro), **LEGEND** (xG, lesiones y sanciones, traspasos, valoraciones, alineaciones previstas, acciones defensivas). LaLiga aparece en LEGEND. |
+| Histórico | ❓ | ❓ La lista de cobertura se llama "2026_27"; puede que solo sea la temporada actual. |
+| Precio | ❓ No publicado; presupuesto a medida. Un competidor (Sportmonks) lo sitúa desde ~250 €/mes 🟡. | ❓ "No hay lista de precios" a propósito. Una de sus páginas habla de "desde 1.000 €" 🟡 (resumen de buscador, sin verificar). |
+| Prueba gratis | ❌ No mencionada. | 🟡 Su política de privacidad menciona una "FREE TRIAL delivery", sin condiciones. |
+| Licencia | 🟡 Contrato marco con "Work Orders" que fijan lo licenciado y su uso; prohíbe redistribuir. El anexo de Opta Graphics prohíbe dar acceso a terceros, sublicenciar y quitar avisos de propiedad. No hay términos públicos para un uso como el nuestro. | ❓ No se encontraron términos públicos sobre guardar, publicar o atribución. |
+| Contacto | Formulario en `statsperform.com/contact`. | Formulario de ventas en `statscore.com/contact`; correo `cst@statscore.com` (citado en su blog). |
+
+**Veredicto:** 🔴 para el MVP, 🟡 para después. Las dos venden a empresas, con precio a medida, y lo que se puede publicar lo fija un contrato, no unos términos públicos: el mismo problema que Sportmonks, pero más caro. STATSCORE es la que más merece un correo, porque su nivel LEGEND trae justo lo que nos falta (xG, lesiones, traspasos) y menciona una prueba gratuita. Opta deja claro en su web que no está pensada para particulares.
+
+**Siguiente paso:** correo a STATSCORE (sección 5, punto 10) preguntando por uso personal no comercial con vídeos de resultados derivados, precio, prueba gratuita, histórico y permiso para guardar los datos.
+
 ---
 
 ## 3. Qué fuente cubre qué dato (hoy)
@@ -197,6 +216,7 @@ El modelo de datos mantiene los tres niveles, para cuando aparezca una fuente de
 | 7 | API-Football: precios, cobertura de Segunda, xG, lesiones y licencia (su web bloquea las lecturas automáticas) | Navegador |
 | 8 | Análisis RGPD para datos nominales de no profesionales | Antes de cargar cualquier dato de RFEF |
 | 9 | Consentimiento escrito de Sportmonks y de Transfermarkt para guardar y publicar datos | Correo del usuario (opciones 1 y 2 de 4.3) |
+| 10 | STATSCORE: precio, prueba gratuita, histórico y permiso para guardar datos y publicar resultados derivados (sección 2.10) | Correo del usuario |
 
 ---
 
@@ -269,3 +289,5 @@ Una recomendación recibida por otra vía proponía este MVP de bajo coste: **AP
 - Sportmonks: [precios](https://www.sportmonks.com/football-api/plans-pricing), [xG](https://www.sportmonks.com/football-api/xg-data/), [términos](https://www.sportmonks.com/terms-of-service/), documentación en `docs.sportmonks.com`.
 - API-Football: [precios](https://www.api-football.com/pricing) (no legible de forma automática), [guía de inicio](https://www.api-football.com/news/post/how-to-get-started-with-api-football-the-complete-beginners-guide).
 - football-data.org: `football-data.org/pricing` y `/coverage`.
+- Opta / Stats Perform: [FAQ de precios y licencias](https://www.statsperform.com/faqs/stats-perform-faqs-pricing-licensing/), [anexo de Opta Graphics](https://www.statsperform.com/legal/opta-graphics-addendum/), [contrato marco (versión china, vía buscador)](https://www.statsperform.com/master-licence-agreement-chinese/), [contacto](https://www.statsperform.com/contact/); estimación de precio de [Sportmonks](https://www.sportmonks.com/football-api/alternatives/opta/).
+- STATSCORE: [cobertura de fútbol](https://www.statscore.com/coverage/sportsapi/football/), [SportsAPI](https://www.statscore.com/products/sportsapi), [página para apuestas y medios](https://www.statscore.com/?p=4096), [política de privacidad](https://www.statscore.com/?page_id=2335), [contacto](https://www.statscore.com/contact), [blog con `cst@statscore.com`](https://blog.statscore.com/?p=1649).

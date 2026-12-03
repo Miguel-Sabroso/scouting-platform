@@ -13,6 +13,7 @@ from core.domain import Competition, Season
 from core.settings import get_settings
 from data_platform.clean.pipeline import clean_football_data
 from data_platform.clean.store import CleanStore
+from data_platform.entities.teams import TeamRegistry
 from data_platform.raw.ingest import ingest_raw
 from data_platform.raw.store import RawStore
 from data_platform.sources.football_data import FootballDataSource
@@ -42,12 +43,30 @@ def _build_parser(current: Season) -> argparse.ArgumentParser:
     _add_scope_arguments(fetch, current)
     clean = commands.add_parser("clean", help="raw football-data CSVs -> clean Parquet tables")
     _add_scope_arguments(clean, current)
+    commands.add_parser(
+        "check-teams", help="check every team name in the clean data has a canonical ID"
+    )
     return parser
+
+
+def _check_teams(clean_store: CleanStore) -> int:
+    registry = TeamRegistry.from_csv()
+    matches = clean_store.scan("football_data", "matches").collect()
+    names = set(matches["home_team"]) | set(matches["away_team"])
+    unknown = registry.unknown("football_data", names)
+    if unknown:
+        print(registry.describe_unknown("football_data", unknown))
+        return 1
+    used = set(registry.aliases("football_data")[n] for n in names)
+    print(f"OK: {len(names)} football-data names -> {len(used)} canonical teams")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     current = Season.containing(date.today())
     args = _build_parser(current).parse_args(argv)
+    if args.command == "check-teams":
+        return _check_teams(CleanStore(get_settings().data_dir / "clean"))
 
     seasons = [Season(year) for year in range(args.first, args.last + 1)]
     competitions = [Competition(code) for code in args.competitions]

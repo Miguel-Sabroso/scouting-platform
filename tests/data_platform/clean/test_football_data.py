@@ -86,6 +86,37 @@ def test_old_season_dates_blank_rows_and_missing_columns() -> None:
     assert tables.odds.height == 3  # Pinnacle 1X2 only
 
 
+def test_zero_odds_mean_missing_and_are_counted() -> None:
+    # Real case: Barcelona-Girona 2025/26 has Pinnacle over/under 2.5 = 0.
+    csv = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,PSCH,PSCD,PSCA,PC>2.5,PC<2.5\n"
+        "SP1,18/10/2025,Barcelona,Girona,2,1,H,1.2,7,12,0,0\n"
+    )
+
+    tables = clean(csv, year=2025)
+
+    assert tables.dropped_odds == 2
+    assert set(tables.odds["market"]) == {"1x2"}
+    assert (tables.odds["price"] > 1).all()
+
+
+def test_more_shots_on_target_than_shots_becomes_unknown() -> None:
+    # Real case: Burgos at Huesca, 2024/25: 5 shots, 7 on target.
+    csv = (
+        "Div,Date,HomeTeam,AwayTeam,FTHG,FTAG,FTR,HS,AS,HST,AST,HC,AC\n"
+        "SP2,07/09/2024,Huesca,Burgos,1,0,H,12,5,4,7,6,4\n"
+    )
+
+    tables = clean(csv, Competition.SEGUNDA, 2024)
+
+    burgos = tables.team_stats.filter(pl.col("team") == "Burgos").row(0, named=True)
+    huesca = tables.team_stats.filter(pl.col("team") == "Huesca").row(0, named=True)
+    assert tables.nulled_shot_pairs == 1
+    assert (burgos["shots"], burgos["shots_on_target"]) == (None, None)
+    assert burgos["corners"] == 4  # the rest of the row is kept
+    assert (huesca["shots"], huesca["shots_on_target"]) == (12, 4)
+
+
 def test_every_season_has_the_same_schema() -> None:
     modern = clean(MODERN)
     old = clean_old()

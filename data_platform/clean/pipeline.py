@@ -52,6 +52,7 @@ def _clean_one(
         clean_store.write(SOURCE, table, competition, season, df)
     detail = (
         f"{tables.matches.height} matches, {tables.odds.height} odds rows, "
-        f"{tables.dropped_blank_rows} blank rows dropped"
+        f"dropped: {tables.dropped_blank_rows} blank rows, {tables.dropped_odds} zero odds; "
+        f"{tables.nulled_shot_pairs} impossible shot pairs set to unknown"
     )
     return CleanOutcome(competition, season, "cleaned", detail)

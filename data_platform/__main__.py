@@ -13,6 +13,9 @@ from core.domain import Competition, Season
 from core.settings import get_settings
 from data_platform.clean.pipeline import clean_football_data
 from data_platform.clean.store import CleanStore
+from data_platform.db.engine import create_db_engine
+from data_platform.db.load import load_football_data, load_reference, read_competitions
+from data_platform.db.quality import run_quality_checks
 from data_platform.entities.teams import TeamRegistry
 from data_platform.raw.ingest import ingest_raw
 from data_platform.raw.store import RawStore
@@ -46,7 +49,37 @@ def _build_parser(current: Season) -> argparse.ArgumentParser:
     commands.add_parser(
         "check-teams", help="check every team name in the clean data has a canonical ID"
     )
+    load = commands.add_parser(
+        "load", help="load reference data and clean tables into PostgreSQL, then run checks"
+    )
+    _add_scope_arguments(load, current)
     return parser
+
+
+def _load(
+    clean_store: CleanStore, competitions: list[Competition], seasons: list[Season], current: Season
+) -> int:
+    registry = TeamRegistry.from_csv()
+    comps = read_competitions()
+    engine = create_db_engine(get_settings())
+    # One transaction for the whole load: if anything fails, nothing is half-loaded.
+    with engine.begin() as conn:
+        load_reference(conn, registry, comps)
+        outcomes = load_football_data(conn, clean_store, registry, competitions, seasons)
+    with engine.connect() as conn:
+        checks = run_quality_checks(conn, comps, current)
+    engine.dispose()
+
+    for o in outcomes:
+        print(f"{o.competition.value} {o.season.label:8} {o.status:13} {o.detail}")
+    print("\nQuality checks:")
+    for c in checks:
+        mark = "OK  " if c.passed else ("FAIL" if c.blocking else "WARN")
+        print(f"  [{mark}] {c.name}: {c.detail}")
+    missing = sum(o.status != "loaded" for o in outcomes)
+    failed = sum(not c.passed and c.blocking for c in checks)
+    print(f"\n{len(outcomes)} seasons: {missing} not loaded; {failed} checks failed")
+    return 1 if missing or failed else 0
 
 
 def _check_teams(clean_store: CleanStore) -> int:
@@ -72,6 +105,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     competitions = [Competition(code) for code in args.competitions]
     data_dir = get_settings().data_dir
     raw_store = RawStore(data_dir / "raw")
+    if args.command == "load":
+        return _load(CleanStore(data_dir / "clean"), competitions, seasons, current)
 
     if args.command == "fetch-raw":
         with PoliteClient() as client:

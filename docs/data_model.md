@@ -7,7 +7,9 @@ Este documento es el **contrato** entre quien escribe la base de datos (`data_pl
 - Añadir una tabla o una columna que admita nulos no rompe a nadie. Renombrar o borrar sí: hay que avisarlo aquí y adaptar a los lectores en el mismo cambio.
 - Las reglas de calidad viven también en la base de datos (`CHECK`), así que los datos que lees ya las cumplen.
 
-Migración actual: `d793b5d4b962` (Fase 1, paso 1a).
+Migración actual: `60b3cbbc4b46` (Fase 1, paso 1a: tablas + vista de cuotas validadas).
+
+**Cómo se rellena:** `uv run alembic upgrade head` y después `uv run python -m data_platform load`. La carga es idempotente (*upserts*) y va en una sola transacción. Al terminar ejecuta las comprobaciones de calidad (`data_platform/db/quality.py`).
 
 ---
 
@@ -99,12 +101,38 @@ Cuotas de **cierre** en formato largo: una fila por partido, casa, mercado y res
 | `outcome` | text | PK | `home`/`draw`/`away` (1x2) u `over`/`under` (ou_2.5) |
 | `price` | double | no | Cuota decimal (> 1) |
 
-**Atención:** las cuotas se guardan tal cual las da la fuente, incluidos unos pocos partidos con márgenes imposibles. Para compararte con el mercado, usa la vista de cuotas validadas que añadirá el paso 1a.5, no esta tabla directamente.
+**Atención:** las cuotas se guardan tal cual las da la fuente, incluidos unos pocos partidos con márgenes imposibles. Para compararte con el mercado, usa la vista `match_odds_1x2_valid`, no esta tabla directamente. Las cuotas de 0 de la fuente (que significan "sin cuota") no llegan a la tabla: se descartan en la limpieza.
+
+## Vista `match_odds_1x2_valid`
+
+Cuotas de cierre 1X2 en una fila por partido y casa, **solo** cuando el margen es posible (*overround* entre 1,00 y 1,15). Hoy excluye 5 de 17.504 conjuntos, errores de la fuente.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `match_id` | text | |
+| `bookmaker` | text | `pinnacle` o `market_avg` |
+| `home`, `draw`, `away` | double | Cuotas decimales |
+| `overround` | double | `1/home + 1/draw + 1/away`. El margen de la casa es `overround − 1` |
+| `prob_home`, `prob_draw`, `prob_away` | double | Probabilidades implícitas **sin margen** (reparto proporcional); suman 1 |
+
+Es la referencia con la que se comparará el simulador en la Fase 2.
+
+---
+
+## Comprobaciones de calidad tras cada carga
+
+| Comprobación | Bloquea | Regla |
+|---|---|---|
+| Forma de cada temporada | sí | Temporadas terminadas: n equipos, n·(n−1) partidos y 2·(n−1) por equipo (LaLiga: 20 / 380 / 38; Segunda: 22 / 462 / 42). Temporada en curso: nunca más de eso |
+| Estadísticas por partido | sí | Exactamente 2 filas (local y visitante) por partido jugado |
+| Conjuntos 1X2 completos | sí | Si una casa tiene cuota 1X2, tiene las tres |
+| Cuotas con margen imposible | no (aviso) | Cuántos conjuntos excluye la vista |
+
+El número de equipos por temporada sale de `data_platform/reference/competitions.csv`.
 
 ---
 
 ## Pendiente
 
 - **Calendario de partidos por jugar:** el esquema ya admite `status = 'scheduled'`, pero aún no hay fuente verificada para el calendario. Se resolverá en la Fase 2.
-- **1a.5:** vista de cuotas 1X2 validadas (una fila por partido, sin márgenes imposibles).
 - **1b:** `players`, `player_id_map` y `player_match_stats`.

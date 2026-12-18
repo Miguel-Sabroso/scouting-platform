@@ -71,6 +71,8 @@ class CleanTables:
     team_stats: pl.DataFrame
     odds: pl.DataFrame
     dropped_blank_rows: int
+    dropped_odds: int = 0  # prices <= 1: the source's way of saying "no odds"
+    nulled_shot_pairs: int = 0  # rows with more shots on target than shots
 
 
 def clean_season(content: bytes, competition: Competition, season: Season) -> CleanTables:
@@ -91,11 +93,29 @@ def clean_season(content: bytes, competition: Competition, season: Season) -> Cl
     )
     _check_dates_parsed(df)
 
+    odds = _odds(df)
+    # A decimal price of 1 or less is impossible (you would get back at most your
+    # stake). football-data writes 0 when a bookmaker has no price, so it means
+    # "missing", not a price.
+    real_price = pl.col("price") > 1
+
+    stats = _team_stats(df)
+    # More shots on target than shots is impossible, and we cannot tell which of
+    # the two numbers is wrong, so both become "unknown" for that team and match.
+    impossible = pl.col("shots_on_target") > pl.col("shots")
+    nulled = stats.filter(impossible).height
+    stats = stats.with_columns(
+        pl.when(impossible).then(None).otherwise(pl.col(c)).alias(c)
+        for c in ("shots", "shots_on_target")
+    )
+
     return CleanTables(
         matches=_matches(df),
-        team_stats=_team_stats(df),
-        odds=_odds(df),
+        team_stats=stats,
+        odds=odds.filter(real_price),
         dropped_blank_rows=dropped,
+        dropped_odds=odds.height - odds.filter(real_price).height,
+        nulled_shot_pairs=nulled,
     )
 
 

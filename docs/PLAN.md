@@ -12,6 +12,21 @@ Vamos a construir una sola plataforma de datos de fútbol con dos productos enci
 - **Medir antes de complicar.** Un parámetro o una pieza nueva entra solo si mejora una métrica (backtest, calidad de búsqueda) o resuelve un cuello de botella real.
 - **El LLM nunca inventa números.** Traduce texto a consultas y explica resultados; los datos salen siempre de la base de datos.
 
+## Objetivo de producto: el ciclo semanal
+
+La plataforma debe acabar funcionando sola cada semana:
+
+```
+nuevos resultados → fetch-raw → clean → load → checks de calidad → simulación de la temporada → foto guardada → gráficos y vídeo
+```
+
+- **Resultados:** football-data.co.uk ya actualiza la temporada en curso dos veces por semana, y `fetch-raw` solo guarda una versión nueva si cambió. Para resultados no hace falta otra API.
+- **Lo que sí pedirá una API** (API-Football o similar, con licencia verificada): calendario con fechas, alineaciones y minutos (1b) y lesiones actuales (1c y Fase 5). Entrará como un adaptador más detrás de `Source`.
+- **Escenarios a demanda** sobre la foto de cada jornada: "¿y si se lesiona X?" (Fase 5), "¿y si ficha Y?" (Fase 6).
+- **Dónde se ejecuta:** mientras la base de datos esté solo en local, con una tarea programada en el propio ordenador. GitHub Actions no puede llegar a una base de datos local. Cuando haya servidor (despliegue de la Fase 3), con una tarea programada allí. Es el paso 9 de la Fase 1, que se hace cuando el simulador ya produzca algo que merezca automatizarse.
+
+Cada fase añade una pieza a este ciclo; ninguna lo rediseña.
+
 ## Cómo usar este plan
 
 - Las fases van en orden: cada una deja algo funcionando y sirve de base a la siguiente.
@@ -90,14 +105,15 @@ Una competición sube de nivel cuando aparece una fuente con permiso; el modelo 
 **Objetivo:** probabilidades de título, Champions y descenso (en Segunda: ascenso directo, promoción y descenso) para el resto de temporada, con una precisión medida contra temporadas pasadas.
 
 **Pasos**
+0. **Partidos restantes:** se deducen sin fuente nueva. En un doble round-robin, la temporada son todas las parejas (local, visitante), así que restantes = todas − jugadas. Con un modelo de ratings fijos el orden no cambia el resultado de la simulación. Las fechas solo hacen falta si el modelo pasa a ser secuencial (ver paso 4) o para las lesiones de la Fase 5.
 1. **Modelo base de Poisson:** parámetros de ataque y defensa por equipo + ventaja de local; goles esperados de cada equipo = exp(ataque propio − defensa rival + local).
 2. **Corrección Dixon-Coles** para los marcadores bajos (0-0, 1-0, 0-1, 1-1).
 3. **Más señal que los goles:** el v1 se entrena con **goles**, como el Dixon-Coles original (1997). Después se prueba en el backtest si añadir tiros y tiros a puerta (de football-data) mejora el RPS. El xG entra igual, como mezcla de xG y goles con el peso decidido en el backtest, solo si aparece una fuente con permiso (ver auditoría).
-4. **Decaimiento temporal:** peso exponencial para que los partidos recientes cuenten más; la vida media también se elige en el backtest.
+4. **Decaimiento temporal:** peso exponencial para que los partidos recientes cuenten más; la vida media también se elige en el backtest. **Experimento de racha:** probar en el backtest si una variable de forma reciente (por ejemplo, puntos en los últimos 5 partidos frente a lo esperado) aporta algo más allá del decaimiento temporal. Si mejora el RPS, la simulación pasa a ser **secuencial** (actualiza el estado partido a partido) y se incorpora una fuente de calendario con fechas.
 5. **Backtesting walk-forward:** recorrer temporadas pasadas jornada a jornada usando solo los datos disponibles en cada momento. Métricas: RPS y log loss.
 6. **Referencia externa:** comparar con las probabilidades implícitas de las cuotas de cierre de las casas de apuestas.
-7. **Monte Carlo:** simular el resto de temporada 10.000+ veces, muestreando también la incertidumbre de los parámetros (bootstrap o un modelo bayesiano en PyMC). Aplicar los desempates reales de LaLiga (enfrentamientos directos). Para Segunda, simular también la promoción de ascenso (3º a 6º).
-8. **Salidas:** probabilidad de cada posición final, distribución de puntos y probabilidad de cada partido.
+7. **Monte Carlo:** simular el resto de temporada 10.000+ veces, muestreando también la incertidumbre de los parámetros (bootstrap o un modelo bayesiano en PyMC). Aplicar los desempates reales de LaLiga (enfrentamientos directos). Para Segunda, simular también la promoción de ascenso (3º a 6º) y que un filial no puede subir a la división de su primer equipo.
+8. **Salidas:** probabilidad de cada posición final, distribución de puntos y probabilidad de cada partido. Cada simulación se guarda como **foto** (fecha, jornada, versión del modelo), para poder comparar jornada tras jornada sin recalcular el pasado.
 9. **Visualización:** barras de probabilidades y evolución jornada a jornada.
 
 **Conceptos que entender:** distribución de Poisson, máxima verosimilitud, por qué los tiros y el xG suelen predecir mejor que los goles (más señal y menos azar), sobreajuste, validación walk-forward y fuga de datos (data leakage), qué mide el RPS, Monte Carlo e incertidumbre de parámetros.

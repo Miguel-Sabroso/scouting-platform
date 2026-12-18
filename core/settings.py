@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     data_dir: Path = PROJECT_ROOT / "data"
 
     @property
+    def sqlalchemy_url(self) -> str:
+        """Same as database_url, telling SQLAlchemy to use the psycopg (v3) driver."""
+        return self.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+    @property
     def database_url(self) -> str:
         """libpq-style connection URL. Contains the password: never log it."""
         user = quote(self.postgres_user, safe="")

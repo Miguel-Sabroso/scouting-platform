@@ -80,6 +80,9 @@ uv run ruff check . && uv run mypy .
 uv run python -m data_platform fetch-raw   # descarga raw de football-data (2012/13 → actual) a data/raw/
 uv run python -m data_platform clean       # raw → tablas limpias en Parquet en data/clean/ (matches, team_stats, odds)
 uv run python -m data_platform check-teams # comprueba que todo nombre de equipo tiene ID canónico
+uv run alembic upgrade head                 # aplica las migraciones a la base de datos local
+uv run alembic revision --autogenerate -m "..."  # nueva migración a partir de data_platform/db/schema.py (revisarla siempre)
+uv run pytest -m "not db"                   # solo tests sin base de datos
 ```
 (Actualizar esta sección según se añadan comandos.)
 
@@ -116,7 +119,9 @@ No se pasa de fase hasta cumplir su criterio de terminado y que yo pueda explica
 - Fase actual: **1**. Paso 1 (auditoría de fuentes) en `docs/sources_audit.md`.
 - Hallazgos clave: Understat caído desde ~2026-11-03; no hay xG gratuito y utilizable; Transfermarkt no es automatizable (licencia RSL `ai-all`, términos); football-data.co.uk cubre resultados y cuotas de LaLiga y Segunda; las actas de la RFEF son la candidata para alineaciones y minutos.
 - Plan reordenado (1a → Fase 2 → 1b → Fase 3; simulador v1 con goles).
-- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; 1a.2 limpieza ✅ (30 temporadas → `matches`, `team_stats`, `odds`); 1a.3 equipos ✅ (75 nombres → 74 equipos); siguiente, 1a.4 esquema y Alembic. Después, 1a.5 carga con upserts y tests de calidad.
+- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; 1a.2 limpieza ✅ (30 temporadas → `matches`, `team_stats`, `odds`); 1a.3 equipos ✅ (75 nombres → 74 equipos); 1a.4 esquema y Alembic ✅ (6 tablas, contrato en `docs/data_model.md`); siguiente, 1a.5 carga con upserts, tests de calidad y vista de cuotas validadas.
+- Base de datos: esquema en `data_platform/db/schema.py` (SQLAlchemy Core) con reglas `CHECK`; migraciones en `data_platform/db/migrations/`. `match_id` determinista (`ES1-2025-real-madrid-getafe`). Los tests `@pytest.mark.db` usan una base `scouting_test` propia; en local se saltan si no hay Postgres, en CI son obligatorios.
+- Pregunta abierta para la Fase 2: fuente del calendario de partidos por jugar (el esquema ya admite `status = 'scheduled'`).
 - Equipos: IDs canónicos legibles (`real-madrid`), en `data_platform/reference/teams.csv` (con `parent_team_id` para los filiales) y `team_aliases.csv` (nombre en cada fuente → ID), revisados a mano y versionados en git. Un nombre desconocido para el pipeline con sugerencias; nunca se adivina.
 - Para 1a.5: 5 partidos tienen cuotas medias con un margen imposible (<0 % o >15 %); se marcan como no válidos para la comparación, no se borran. Cuotas: solo de cierre, 1X2 y más/menos 2,5, de Pinnacle y la media.
 - Raw en el formato original (CSV) con un `.meta.json` al lado; Parquet a partir de la capa clean.

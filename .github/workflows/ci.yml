@@ -18,6 +18,33 @@ jobs:
     name: Lint, types and tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    # Throwaway PostgreSQL for the database tests (same image as compose.yaml).
+    # These credentials only exist inside this CI run; they are not secrets.
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: ci
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      # Database tests must run in CI: fail instead of skipping if Postgres is missing.
+      REQUIRE_DB_TESTS: "1"
+
     steps:
       - uses: actions/checkout@v7.0.1
 

@@ -7,7 +7,7 @@ Este documento es el **contrato** entre quien escribe la base de datos (`data_pl
 - Añadir una tabla o una columna que admita nulos no rompe a nadie. Renombrar o borrar sí: hay que avisarlo aquí y adaptar a los lectores en el mismo cambio.
 - Las reglas de calidad viven también en la base de datos (`CHECK`), así que los datos que lees ya las cumplen.
 
-Migración actual: `60b3cbbc4b46` (Fase 1, paso 1a: tablas + vista de cuotas validadas).
+Migración actual: `c783fc3b2a00` (tablas de 1a + vista de cuotas validadas + `competitions.teams_per_season`).
 
 **Cómo se rellena:** `uv run alembic upgrade head` y después `uv run python -m data_platform load`. La carga es idempotente (*upserts*) y va en una sola transacción. Al terminar ejecuta las comprobaciones de calidad (`data_platform/db/quality.py`).
 
@@ -36,6 +36,7 @@ Los IDs son **deterministas**: reconstruir la base de datos desde cero da los mi
 | `country` | text | no | ISO 3166-1 alfa-2 (`ES`) |
 | `tier` | smallint | no | Nivel: 1 = primera división (≥ 1) |
 | `data_level` | text | no | `complete` (eventos, xG), `intermediate` o `basic` (solo actas) |
+| `teams_per_season` | smallint | sí | Tamaño de la liga (doble round-robin: n·(n−1) partidos). Lo usa el simulador para deducir los partidos restantes. Nulo si el formato no es una liga fija |
 
 ## `teams`
 

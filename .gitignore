@@ -18,8 +18,9 @@ dist/
 .coverage
 htmlcov/
 
-# Data (raw, scraping cache, derived): never committed
-data/
+# Data (raw, scraping cache, derived): never committed.
+# Leading slash: only the repo-root data/ folder, not code packages named "data".
+/data/
 
 # Node / Next.js (phase 3)
 node_modules/

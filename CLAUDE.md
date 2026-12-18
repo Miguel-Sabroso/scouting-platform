@@ -84,6 +84,7 @@ uv run alembic upgrade head                 # aplica las migraciones a la base d
 uv run python -m data_platform load        # carga referencia + tablas limpias en Postgres y pasa los checks de calidad
 uv run alembic revision --autogenerate -m "..."  # nueva migración a partir de data_platform/db/schema.py (revisarla siempre)
 uv run pytest -m "not db"                   # solo tests sin base de datos
+uv run python -m simulation fixtures --competition ES1   # partidos jugados y restantes de la temporada
 ```
 (Actualizar esta sección según se añadan comandos.)
 
@@ -120,7 +121,10 @@ No se pasa de fase hasta cumplir su criterio de terminado y que yo pueda explica
 - Fase actual: **1**. Paso 1 (auditoría de fuentes) en `docs/sources_audit.md`.
 - Hallazgos clave: Understat caído desde ~2026-11-03; no hay xG gratuito y utilizable; Transfermarkt no es automatizable (licencia RSL `ai-all`, términos); football-data.co.uk cubre resultados y cuotas de LaLiga y Segunda; las actas de la RFEF son la candidata para alineaciones y minutos.
 - Plan reordenado (1a → Fase 2 → 1b → Fase 3; simulador v1 con goles).
-- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; 1a.2 limpieza ✅ (30 temporadas → `matches`, `team_stats`, `odds`); 1a.3 equipos ✅ (75 nombres → 74 equipos); 1a.4 esquema y Alembic ✅ (6 tablas, contrato en `docs/data_model.md`); 1a.5 carga ✅ (12.100 partidos, 24.200 filas de estadísticas, 75.792 cuotas; vista `match_odds_1x2_valid`; checks de calidad en verde). **1a terminado**: siguiente, Fase 2 (simulador v1), empezando por resolver la fuente del calendario de partidos por jugar.
+- 1a en marcha (5 pasos): 1a.1 descarga a raw ✅; 1a.2 limpieza ✅ (30 temporadas → `matches`, `team_stats`, `odds`); 1a.3 equipos ✅ (75 nombres → 74 equipos); 1a.4 esquema y Alembic ✅ (6 tablas, contrato en `docs/data_model.md`); 1a.5 carga ✅ (12.100 partidos, 24.200 filas de estadísticas, 75.792 cuotas; vista `match_odds_1x2_valid`; checks de calidad en verde). **1a terminado**.
+- Fase 2 en marcha (plan en `docs/PLAN.md`): 2.1 lectura de datos y partidos restantes ✅ (deducidos: todas las parejas − jugadas; LaLiga 2026/27: 241 restantes); siguiente, 2.2 modelo de Poisson (pieza clave: explicación a fondo).
+- `simulation` lee la base de datos con SQL propio en `simulation/data/` y no importa `data_platform`; sus tests insertan datos con SQL plano. Los fixtures de base de datos compartidos están en `tests/conftest.py`.
+- Alembic: el autogenerado no detecta `CHECK` nuevos; hay que añadirlos a mano en la migración.
 - Reglas de limpieza descubiertas al cargar: cuota ≤ 1 en la fuente = "sin cuota" (se descarta); más tiros a puerta que tiros = ambos desconocidos. Las dos se cuentan en el informe de `clean`.
 - Base de datos: esquema en `data_platform/db/schema.py` (SQLAlchemy Core) con reglas `CHECK`; migraciones en `data_platform/db/migrations/`. `match_id` determinista (`ES1-2025-real-madrid-getafe`). Los tests `@pytest.mark.db` usan una base `scouting_test` propia; en local se saltan si no hay Postgres, en CI son obligatorios.
 - Pregunta abierta para la Fase 2: fuente del calendario de partidos por jugar (el esquema ya admite `status = 'scheduled'`).

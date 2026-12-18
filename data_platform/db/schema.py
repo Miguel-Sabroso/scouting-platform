@@ -49,7 +49,14 @@ competitions = Table(
         nullable=False,
         comment="'complete' (events, xG), 'intermediate' or 'basic' (match reports)",
     ),
+    Column(
+        "teams_per_season",
+        SmallInteger,
+        nullable=True,
+        comment="League size (double round-robin); NULL if the format is not a fixed league",
+    ),
     CheckConstraint("tier >= 1", name="tier_positive"),
+    CheckConstraint("teams_per_season >= 2", name="teams_per_season_valid"),
     CheckConstraint("data_level IN ('complete', 'intermediate', 'basic')", name="data_level_valid"),
 )
 

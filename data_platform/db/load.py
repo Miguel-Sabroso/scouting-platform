@@ -37,7 +37,7 @@ class CompetitionInfo:
     country: str
     tier: int
     data_level: str
-    teams_per_season: int  # used by the quality checks, not stored in the database
+    teams_per_season: int
 
 
 def read_competitions(directory: Path = REFERENCE_DIR) -> list[CompetitionInfo]:
@@ -83,6 +83,7 @@ def load_reference(
                 "country": c.country,
                 "tier": c.tier,
                 "data_level": c.data_level,
+                "teams_per_season": c.teams_per_season,
             }
             for c in comps
         ],
